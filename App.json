@@ -46,9 +46,13 @@
       "Search",
       "Bag",
       "Account"
-    ]
+    ],
+    "routes": {
+      "Account": "AccountDashboard"
+    }
   },
   "screens": [
+    "Splash",
     "Home",
     "Shop",
     "Search",
@@ -62,7 +66,6 @@
     "CheckoutShippingAddress",
     "CheckoutOrderSummary",
     "CheckoutPayment",
-    "PaymentProcessing",
     "OrderConfirmation",
     "AccountDashboard",
     "Profile",
@@ -70,8 +73,7 @@
     "Wishlist",
     "OrderHistory",
     "OrderDetail",
-    "OrderTracking",
-    "OrderPaymentRetry"
+    "OrderTracking"
   ],
   "frontend": {
     "framework": "react",
@@ -143,7 +145,7 @@
     "guestCheckout": false,
     "customerCheckout": true,
     "orderTracking": true,
-    "payment": true,
+    "payment": false,
     "guestCart": true,
     "paymentProcessing": false,
     "paymentMethodSelection": true,
@@ -1976,13 +1978,13 @@
         "id": "checkout-gate",
         "action": "Select Checkout",
         "condition": "valid-customer-session-required",
-        "onAuthenticated": "Checkout",
-        "onGuest": "Login"
+        "onAuthenticated": "CheckoutShippingAddress",
+        "onGuest": "PhoneCheck"
       },
       {
         "id": "resume-checkout",
         "action": "After successful login or registration, merge guest Bag and resume intended Checkout action",
-        "destination": "Checkout"
+        "destination": "CheckoutShippingAddress"
       },
       {
         "id": "wishlist-gate",
@@ -1992,7 +1994,7 @@
       },
       {
         "id": "account-gate",
-        "screen": "Account",
+        "screen": "AccountDashboard",
         "access": "authenticated-only",
         "onGuest": "Login"
       }
@@ -2018,7 +2020,7 @@
       ],
       "authenticated": [
         "Wishlist",
-        "Checkout",
+        "CheckoutShippingAddress",
         "AccountDashboard",
         "OrderHistory",
         "OrderDetail"
@@ -2485,7 +2487,7 @@
         "Shop",
         "Search",
         "Bag",
-        "Account"
+        "AccountDashboard"
       ],
       "product": [
         "ProductDetail"
@@ -2501,7 +2503,6 @@
         "CheckoutShippingAddress",
         "CheckoutOrderSummary",
         "CheckoutPayment",
-        "PaymentProcessing",
         "OrderConfirmation"
       ],
       "customerAccount": [
@@ -2514,8 +2515,10 @@
       ],
       "order": [
         "OrderConfirmation",
-        "OrderTracking",
-        "OrderPaymentRetry"
+        "OrderTracking"
+      ],
+      "system": [
+        "Splash"
       ]
     },
     "navigation": {
@@ -2532,17 +2535,22 @@
         "Shop",
         "Search",
         "Bag",
-        "Account"
+        "AccountDashboard"
       ]
     },
     "transitions": [
       {
         "from": "AppLaunch",
+        "to": "Splash",
+        "condition": "application-started"
+      },
+      {
+        "from": "Splash",
         "to": "Home",
         "condition": "initialization-complete-and-no-restored-session"
       },
       {
-        "from": "AppLaunch",
+        "from": "Splash",
         "to": "AccountDashboard",
         "condition": "valid-customer-session-restored"
       },
@@ -2600,21 +2608,6 @@
         "from": "CheckoutOrderSummary",
         "to": "CheckoutPayment",
         "action": "ContinueToPayment"
-      },
-      {
-        "from": "CheckoutPayment",
-        "to": "PaymentProcessing",
-        "action": "PayNow"
-      },
-      {
-        "from": "PaymentProcessing",
-        "to": "OrderConfirmation",
-        "condition": "payment-success"
-      },
-      {
-        "from": "PaymentProcessing",
-        "to": "OrderPaymentRetry",
-        "condition": "payment-failure"
       }
     ],
     "access": {
@@ -2876,10 +2869,32 @@
       ],
       "forms": "validate required fields inline and preserve user input when recoverable",
       "navigation": "preserve intended destination through authentication",
-      "bottomAction": "use the shared fixed BottomAction on screens with a primary action; it replaces BottomNavigation while active and respects device safe areas",
+      "bottomAction": "use the shared natural-flow BottomAction on screens with a primary action; it replaces BottomNavigation while active and respects device safe areas",
       "accessibility": "use semantic labels, keyboard support, visible focus, sufficient contrast, and accessible validation messages"
     },
     "screens": [
+      {
+        "id": "Splash",
+        "group": "system",
+        "purpose": "Provide the application launch state while configuration and customer session are initialized.",
+        "layout": [
+          "BrandMark",
+          "LoadingIndicator"
+        ],
+        "data": [
+          "application configuration",
+          "restored customer session"
+        ],
+        "interactions": [],
+        "bottomAction": null,
+        "states": [
+          "initializing application",
+          "restoring session",
+          "continue to Home when no valid session exists",
+          "continue to AccountDashboard when a valid session is restored",
+          "initialization error with retry"
+        ]
+      },
       {
         "id": "Home",
         "group": "mainNavigation",
@@ -3281,7 +3296,7 @@
       {
         "id": "CheckoutOrderSummary",
         "group": "checkout",
-        "purpose": "Review order items, delivery details and the final payable amount.",
+        "purpose": "Review order items, delivery details and the final order total.",
         "layout": [
           "PageHeader",
           "OrderItems",
@@ -3304,7 +3319,7 @@
           "Edit Bag",
           "Change shipping address",
           "Apply or remove eligible discount if supported",
-          "Continue to payment"
+          "Continue to payment-method selection"
         ],
         "bottomAction": {
           "label": "Continue to Payment",
@@ -3377,30 +3392,6 @@
           }
         ],
         "note": "Payment method selection only. No payment gateway, payment initiation, payment verification or transaction backend."
-      },
-      {
-        "id": "PaymentProcessing",
-        "group": "checkout",
-        "purpose": "Deprecated in this order flow; TRX Apps does not process payments.",
-        "layout": [
-          "PageHeader",
-          "InformationState"
-        ],
-        "data": [
-          "order reference",
-          "payment reference",
-          "server-verified payment status"
-        ],
-        "interactions": [],
-        "bottomAction": null,
-        "states": [
-          "not-used"
-        ],
-        "security": [
-          "never trust client-only payment success",
-          "verify payment server-side"
-        ],
-        "note": "Deprecated and not used. TRX Apps does not process payments."
       },
       {
         "id": "OrderConfirmation",
@@ -3618,7 +3609,6 @@
         ],
         "interactions": [
           "Open OrderTracking",
-          "Retry payment when eligible",
           "Use available support/contact action"
         ],
         "bottomAction": {
@@ -3629,9 +3619,11 @@
         "states": [
           "loading order",
           "order not found or unauthorized",
-          "pending payment",
-          "paid order",
-          "cancelled or refunded order",
+          "pending WhatsApp confirmation",
+          "processing",
+          "shipped",
+          "delivered",
+          "cancelled or refunded",
           "error"
         ]
       },
@@ -3665,31 +3657,6 @@
           "error"
         ],
         "note": "Customer can only read tracking information for their own order. Tracking updates originate from a trusted external shipping integration."
-      },
-      {
-        "id": "OrderPaymentRetry",
-        "group": "order",
-        "purpose": "Not used; TRX Apps does not process payments.",
-        "layout": [
-          "PageHeader",
-          "InformationState"
-        ],
-        "data": [
-          "order reference",
-          "amount due",
-          "eligible payment methods",
-          "payment status"
-        ],
-        "interactions": [],
-        "bottomAction": {
-          "label": "Retry Payment",
-          "action": "retry-order-payment",
-          "enabledWhen": "order-payment-retry-eligible-and-method-selected"
-        },
-        "states": [
-          "not-used"
-        ],
-        "note": "Deprecated and not used. TRX Apps does not process or retry payments."
       }
     ],
     "projectStructure": {
